@@ -1,0 +1,16 @@
+# Environments
+.env
+.venv
+env/
+venv/
+__pycache__/
+
+# Cache
+.cache/
+.pytest_cache/
+
+# OS Files
+.DS_Store
+
+# Logs
+*.log

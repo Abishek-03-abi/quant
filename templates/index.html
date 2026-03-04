@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ page_title }}</title>
+  <meta name="description"
+    content="Real-time quant FX trading dashboard — Statistical Arbitrage, Carry Trade, and Momentum strategies with live signals, backtest metrics, and portfolio management." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+
+<body>
+
+  <!-- ── Header ──────────────────────────────────────────────────────────────── -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">⚡</span>
+        <span class="logo-text">QuantBot <span class="logo-sub">FX</span></span>
+      </div>
+      <div class="header-meta">
+        <div class="status-pill" id="statusPill"><span class="pulse"></span> LIVE</div>
+        <div class="refresh-timer" id="refreshTimer">Refreshing in <b id="countdown">{{ refresh_seconds }}</b>s</div>
+        <button class="btn-refresh" id="btnRefresh" onclick="manualRefresh()">↺ Refresh Now</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Main ────────────────────────────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- ── 0. OANDA Live Account ─────────────────────────────────────────────── -->
+    <section class="section" id="oandaSection" style="display: none;">
+      <h2 class="section-title">🌐 OANDA Broker Account <span id="oandaModeBadge" class="health-badge badge--degraded"
+          style="margin-left: 10px;">SIMULATION</span></h2>
+      <div class="cards-row">
+        <div class="card card--glow">
+          <div class="card-label">Real NAV</div>
+          <div class="card-value card-value--accent" id="oandaNav">—</div>
+          <div class="card-sub" id="oandaBalance">Balance: —</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Open Trades</div>
+          <div class="card-value" id="oandaOpenCnt">0</div>
+          <div class="card-sub" id="oandaUnrealisedPL">Open P&L: —</div>
+        </div>
+        <div class="card" style="grid-column: span 2;">
+          <div class="card-label">Live Positions</div>
+          <div style="margin-top: 10px;">
+            <table class="carry-table" id="oandaPosTable" style="margin: 0;">
+              <thead>
+                <tr>
+                  <th>Instrument</th>
+                  <th>Direction</th>
+                  <th>Units</th>
+                  <th>P&L</th>
+                  <th>Avg Price</th>
+                </tr>
+              </thead>
+              <tbody id="oandaPosBody">
+                <tr>
+                  <td colspan="5" class="empty-row">No open positions in OANDA</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 1. Portfolio Summary Cards ────────────────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">📊 Simulated Portfolio</h2>
+      <div class="cards-row" id="portfolioCards">
+        <div class="card card--glow" id="cardEquity">
+          <div class="card-label">Total Equity</div>
+          <div class="card-value" id="valEquity">—</div>
+          <div class="card-sub" id="valReturnPct">⟳ Loading…</div>
+        </div>
+        <div class="card" id="cardPnl">
+          <div class="card-label">Realised P&amp;L</div>
+          <div class="card-value" id="valPnl">—</div>
+          <div class="card-sub" id="valTrades">— trades closed</div>
+        </div>
+        <div class="card" id="cardSharpe">
+          <div class="card-label">Portfolio Sharpe</div>
+          <div class="card-value" id="valSharpe">—</div>
+          <div class="card-sub">Risk-adjusted return</div>
+        </div>
+        <div class="card" id="cardDD">
+          <div class="card-label">Max Drawdown</div>
+          <div class="card-value card-value--warn" id="valDD">—</div>
+          <div class="card-sub" id="valWinRate">— win rate</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 2. Strategy Signal Panels ─────────────────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">🎯 Live Strategy Signals</h2>
+      <div class="strategy-grid">
+
+        <!-- Stat Arb -->
+        <div class="strategy-card" id="stratStatArb">
+          <div class="strat-header">
+            <div class="strat-name">Statistical Arbitrage</div>
+            <div class="health-badge" id="healthStatArb">ACTIVE</div>
+          </div>
+          <div class="strat-formula">Z = (Spread − μ) / σ</div>
+          <div class="signal-display" id="signalStatArb">
+            <div class="signal-label" id="signalLabelStatArb">—</div>
+            <div class="signal-value" id="signalZScore">Z-Score: —</div>
+            <div class="signal-value" id="signalSpread">Spread: —</div>
+            <div class="signal-value" id="signalBeta">β: —</div>
+          </div>
+          <div class="zscore-bar-wrap">
+            <div class="zscore-bar">
+              <div class="zscore-fill" id="zscoreFill"></div>
+              <div class="zscore-threshold left">−2</div>
+              <div class="zscore-threshold right">+2</div>
+            </div>
+          </div>
+          <div class="strat-metrics" id="btStatArb">
+            <div class="metric"><span class="metric-label">Sharpe</span><span class="metric-val" id="btSaS">—</span>
+            </div>
+            <div class="metric"><span class="metric-label">Win Rate</span><span class="metric-val" id="btSaW">—</span>
+            </div>
+            <div class="metric"><span class="metric-label">Max DD</span><span class="metric-val" id="btSaD">—</span>
+            </div>
+            <div class="metric"><span class="metric-label">Return</span><span class="metric-val" id="btSaR">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Carry Trade -->
+        <div class="strategy-card" id="stratCarry">
+          <div class="strat-header">
+            <div class="strat-name">Carry Trade</div>
+            <div class="health-badge" id="healthCarry">ACTIVE</div>
+          </div>
+          <div class="strat-formula">Carry = i<sub>base</sub> − i<sub>quote</sub></div>
+          <div class="signal-display" id="signalCarry">
+            <div class="signal-label" id="signalLabelCarry">—</div>
+            <div class="signal-value" id="signalBestPair">Best: —</div>
+            <div class="signal-value" id="signalBestCarry">Carry: —</div>
+            <div class="signal-value" id="signalWorstPair">Short: —</div>
+          </div>
+          <div class="carry-table-wrap">
+            <table class="carry-table" id="carryTable">
+              <thead>
+                <tr>
+                  <th>Pair</th>
+                  <th>Base Rate</th>
+                  <th>Quote Rate</th>
+                  <th>Carry</th>
+                </tr>
+              </thead>
+              <tbody id="carryTableBody"></tbody>
+            </table>
+          </div>
+          <div class="strat-metrics">
+            <div class="metric"><span class="metric-label">Sharpe</span><span class="metric-val" id="btCaS">—</span>
+            </div>
+            <div class="metric"><span class="metric-label">Win Rate</span><span class="metric-val" id="btCaW">—</span>
+            </div>
+            <div class="metric"><span class="metric-label">Max DD</span><span class="metric-val" id="btCaD">—</span>
+            </div>
+            <div class="metric"><span class="metric-label">Return</span><span class="metric-val" id="btCaR">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Momentum -->
+        <div class="strategy-card" id="stratMomentum">
+          <div class="strat-header">
+            <div class="strat-name">Momentum</div>
+            <div class="health-badge" id="healthMomentum">ACTIVE</div>
+          </div>
+          <div class="strat-formula">MA₅₀ vs MA₂₀₀</div>
+          <div class="signal-display" id="signalMomentum">
+            <div class="signal-label" id="signalLabelMomentum">—</div>
+          </div>
+          <div class="momentum-pairs" id="momentumPairs"></div>
+          <div class="strat-metrics">
+            <div class="metric"><span class="metric-label">Sharpe</span><span class="metric-val" id="btMoS">—</span>
+            </div>
+            <div class="metric"><span class="metric-label">Win Rate</span><span class="metric-val" id="btMoW">—</span>
+            </div>
+            <div class="metric"><span class="metric-label">Max DD</span><span class="metric-val" id="btMoD">—</span>
+            </div>
+            <div class="metric"><span class="metric-label">Return</span><span class="metric-val" id="btMoR">—</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── 3. Equity Curves ───────────────────────────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">📈 Equity Curves</h2>
+      <div class="chart-tabs">
+        <button class="tab-btn active" onclick="switchChart('portfolio')">Combined</button>
+        <button class="tab-btn" onclick="switchChart('stat_arb')">Stat Arb</button>
+        <button class="tab-btn" onclick="switchChart('carry')">Carry</button>
+        <button class="tab-btn" onclick="switchChart('momentum')">Momentum</button>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="equityChart"></canvas>
+      </div>
+    </section>
+
+    <!-- ── 4. Risk Panel ──────────────────────────────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">🛡️ Risk Management</h2>
+      <div class="cards-row">
+        <div class="card">
+          <div class="card-label">Kelly Fraction</div>
+          <div class="card-value card-value--accent" id="valKelly">—</div>
+          <div class="card-sub">f = (bp − q) / b</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Kelly Position Size</div>
+          <div class="card-value" id="valKellyUSD">—</div>
+          <div class="card-sub">USD (half-Kelly)</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Stop-Loss Position</div>
+          <div class="card-value" id="valSLPos">—</div>
+          <div class="card-sub" id="valSLDetail">Risk per trade / SL distance</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Recommended Size</div>
+          <div class="card-value card-value--accent" id="valRecom">—</div>
+          <div class="card-sub">min(Kelly, SL sizing)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── 5. Live Prices ─────────────────────────────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">💱 Live FX Prices</h2>
+      <div class="price-grid" id="priceGrid"></div>
+    </section>
+
+    <!-- ── 6. Order / Trade Log ───────────────────────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">📋 Trade Log</h2>
+      <div class="table-wrap">
+        <table class="data-table" id="tradeTable">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Ticker</th>
+              <th>Strategy</th>
+              <th>Dir</th>
+              <th>Entry</th>
+              <th>Exit</th>
+              <th>Size</th>
+              <th>P&amp;L</th>
+            </tr>
+          </thead>
+          <tbody id="tradeTableBody">
+            <tr>
+              <td colspan="8" class="empty-row">Loading trades…</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── 7. Strategy Health Monitor ────────────────────────────────────────── -->
+    <section class="section">
+      <h2 class="section-title">🔍 Strategy Health Monitor</h2>
+      <div class="health-grid" id="healthGrid"></div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div>QuantBot FX — Educational Simulation Only. Not Financial Advice.</div>
+    <div id="lastUpdated">Last updated: —</div>
+  </footer>
+
+  <script src="/static/js/dashboard.js"></script>
+  <script>
+    const REFRESH_SECONDS = {{ refresh_seconds }};
+  </script>
+</body>
+
+</html>
