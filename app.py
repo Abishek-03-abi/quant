@@ -134,11 +134,14 @@ def _refresh():
                 "health":         _monitor.all_statuses(),
                 "orders":         _engine.recent_orders(50),
                 "trades":         _portfolio.recent_trades(50),
+                "error":          None,
             })
 
         logger.info("Refresh complete.")
     except Exception as exc:
         logger.exception("Refresh failed: %s", exc)
+        with _lock:
+            _state["error"] = f"CRITICAL REFRESH ERROR: {str(exc)}"
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────

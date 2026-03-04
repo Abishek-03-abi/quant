@@ -7,6 +7,7 @@ import os
 import pickle
 import datetime
 import logging
+import tempfile
 
 import pandas as pd
 import yfinance as yf
@@ -15,7 +16,8 @@ import config
 
 logger = logging.getLogger(__name__)
 
-CACHE_DIR = os.path.join(os.path.dirname(__file__), ".cache")
+# Use system temp directory for cache to avoid permissions issues on Render/Cloud
+CACHE_DIR = os.path.join(tempfile.gettempdir(), "quantbot_cache")
 os.makedirs(CACHE_DIR, exist_ok=True)
 
 
